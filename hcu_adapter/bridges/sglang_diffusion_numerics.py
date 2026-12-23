@@ -21,7 +21,7 @@ def warn_unsupported_arches(architectures):
     LOG.warning(
         "HCU adapter: skipping SGLang diffusion FP32 numerics "
         "(mul_rn_f32, div_rn_f32, rsqrt_approx_f32). "
-        "This adapter implementation requires gfx936 on all visible HIP devices; "
+        "This adapter implementation requires gfx936 or gfx938 on all visible HIP devices; "
         "detected: %s.",
         ", ".join(arch or "unknown" for arch in architectures),
     )
@@ -49,7 +49,7 @@ def _has_supported_devices():
         hip_metadata.device_properties(index).gcnArchName.split(":", 1)[0]
         for index in range(torch.cuda.device_count())
     )
-    supported = set(architectures) == {"gfx936"}
+    supported = bool(architectures) and set(architectures) <= {"gfx936", "gfx938"}
     if architectures and not supported:
         warn_unsupported_arches(architectures)
     return supported
@@ -91,7 +91,7 @@ def install():
             "triton",
             target=numerics.__name__,
             mechanism=registry.MECH_REBIND,
-            detail="gfx936 FP32 mul_rn, div_rn and rsqrt for cached and future SGLang imports",
+            detail="gfx936/gfx938 FP32 mul_rn, div_rn and rsqrt for cached and future SGLang imports",
         )
 
     publish(bindings, register)
