@@ -16,6 +16,13 @@ _NUMERICS_MODULES = (
     "sglang.kernels.ops.diffusion.common.numerics",
 )
 
+# Diffusion kernels import these primitives into their module namespace at
+# import time. Import the consumer before collecting bindings so late-loaded
+# kernels cannot retain the upstream inline-asm implementation.
+_NUMERICS_CONSUMERS = (
+    "sglang.kernels.ops.diffusion.modulate.scale_shift_triton",
+)
+
 
 def warn_unsupported_arches(architectures):
     LOG.warning(
@@ -72,6 +79,13 @@ def install():
     originals = {name: getattr(numerics, name) for name in replacements}
     if all(originals[name] is fn for name, fn in replacements.items()):
         return False
+
+    for path in _NUMERICS_CONSUMERS:
+        try:
+            import_module(path)
+        except ModuleNotFoundError as exc:
+            if not exc.name or not (path == exc.name or path.startswith(exc.name + ".")):
+                raise
 
     modules = {
         id(module): module
